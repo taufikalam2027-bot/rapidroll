@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rapid Roll - Nokia Retro Simulator</title>
+  <style>
+    :root {
+      --bg-page: #0f172a;
+      --phone-body: #1e293b;
+      --phone-trim: #64748b;
+      --phone-highlight: #334155;
+      --key-bg: #263348;
+      --key-hover: #334563;
+      --key-text: #e2e8f0;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      touch-action: manipulation;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 12px;
+      max-width: 380px;
+      width: 100%;
+    }
+
+    .pill-btn {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .pill-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    /* Nokia Handset Shell */
+    .phone-shell {
+      width: 100%;
+      max-width: 340px;
+      background: linear-gradient(145deg, #2b384e 0%, #172030 60%, #111827 100%);
+      border-radius: 34px 34px 44px 44px;
+      padding: 16px 18px 22px;
+      box-shadow:
+        0 24px 50px rgba(0, 0, 0, 0.65),
+        inset 0 2px 3px rgba(255, 255, 255, 0.16),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.5);
+      border: 2px solid #475569;
+      position: relative;
+      transition: all 0.25s ease;
+    }
+
+    .phone-shell.mono-shell {
+      background: linear-gradient(145deg, #27272a 0%, #18181b 60%, #09090b 100%);
+      border-color: #3f3f46;
+    }
+
+    .earpiece {
+      width: 54px;
+      height: 5px;
+      background: #0f172a;
+      border-radius: 99px;
+      margin: 0 auto 8px;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .brand-logo {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 3.5px;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Screen Bezel (Simulates border around 96x65 game viewport) */
+    .screen-bezel {
+      background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+      padding: 8px;
+      border-radius: 12px;
+      box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.5),
+        0 2px 0 rgba(255, 255, 255, 0.12);
+      margin-bottom: 14px;
+    }
+
+    .lcd-housing {
+      background: #06090e;
+      padding: 5px;
+      border-radius: 6px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.9);
+    }
+
+    .lcd-housing.mono-housing {
+      background: #1a2417;
+    }
+
+    canvas#gameCanvas {
+      width: 100%;
+      aspect-ratio: 96 / 65;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+      border-radius: 2px;
+      background: #e6f2ff;
+      touch-action: none;
+    }
+
+    /* Subtle LCD pixel grid overlay */
+    .lcd-housing::after {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
+      background-size: 3px 3px;
+    }
+
+    /* Softkeys + 4-way D-Pad */
+    .nav-cluster {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .softkey-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .softkey,
+    .dpad-btn,
+    .num-key {
+      touch-action: none;
+    }
+
+    .softkey {
+      height: 30px;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 1px solid #475569;
+      border-radius: 8px;
+      color: #f1f5f9;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 #0f172a;
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .softkey.call-key {
+      color: #4ade80;
+    }
+
+    .softkey.end-key {
+      color: #f87171;
+    }
+
+    .softkey:active,
+    .softkey.pressed {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+
+    /* 4-way D-pad */
+    .dpad {
+      width: 102px;
+      height: 82px;
+      margin: 0 auto;
+      position: relative;
+      background: linear-gradient(145deg, #475569, #1e293b);
+      border-radius: 20px;
+      padding: 4px;
+      box-shadow: 0 4px 0 #0f172a, inset 0 1px 2px rgba(255, 255, 255, 0.25);
+      display: grid;
+      grid-template-areas:
+        ". up ."
+        "left center right"
+        ". down .";
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+    }
+
+    .dpad-btn {
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      padding: 0;
+    }
+
+    .dpad-btn:active,
+    .dpad-btn.pressed {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .dpad-up { grid-area: up; }
+    .dpad-down { grid-area: down; }
+    .dpad-left { grid-area: left; font-size: 15px; }
+    .dpad-right { grid-area: right; font-size: 15px; }
+
+    .dpad-center {
+      grid-area: center;
+      background: linear-gradient(145deg, #334155, #0f172a);
+      border: 1px solid #64748b;
+      border-radius: 8px;
+      font-size: 9px;
+      letter-spacing: 0.4px;
+    }
+
+    /* Classic T9 12-key Keypad */
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .num-key {
+      height: 36px;
+      background: linear-gradient(180deg, #2d3b52 0%, #1c2638 100%);
+      border: 1px solid #475569;
+      border-radius: 10px;
+      color: #f8fafc;
+      cursor: pointer;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 5px;
+      padding-top: 7px;
+      box-shadow: 0 3px 0 #090e17;
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .num-key:active,
+    .num-key.pressed {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #090e17;
+      background: #334563;
+    }
+
+    .num-key.highlight-nav {
+      border-color: #38bdf8;
+      box-shadow: 0 3px 0 #090e17, 0 0 8px rgba(56, 189, 248, 0.25);
+    }
+
+    .num-digit {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .num-sub {
+      font-size: 8.5px;
+      color: #94a3b8;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .controls-hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.5;
+      max-width: 360px;
+    }
+
+    .controls-hint code {
+      background: #1e293b;
+      color: #38bdf8;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    /* Focused Screen Mode */
+    body.focus-mode .phone-shell {
+      max-width: 520px;
+      border-radius: 18px;
+      padding: 12px;
+    }
+
+    body.focus-mode .earpiece,
+    body.focus-mode .brand-logo,
+    body.focus-mode .nav-cluster,
+    body.focus-mode .numpad {
+      display: none;
+    }
+
+    body.focus-mode .screen-bezel {
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <button class="pill-btn active" id="btnThemeColor" type="button">Nokia 1600 Color</button>
+    <button class="pill-btn" id="btnThemeMono" type="button">Nokia 1280 Mono</button>
+    <button class="pill-btn" id="btnSoundToggle" type="button">Sound: ON</button>
+    <button class="pill-btn" id="btnFocusToggle" type="button">Screen Focus</button>
+  </div>
+
+  <div class="phone-shell" id="phoneShell">
+    <div class="earpiece"></div>
+    <div class="brand-logo">NOKIA</div>
+
+    <div class="screen-bezel">
+      <div class="lcd-housing" id="lcdHousing">
+        <canvas id="gameCanvas" width="96" height="65"></canvas>
+      </div>
+    </div>
+
+    <div class="nav-cluster">
+      <div class="softkey-col">
+        <button class="softkey" id="keySoftLeft" type="button">SELECT</button>
+        <button class="softkey call-key" id="keyCall" type="button">CALL</button>
+      </div>
+
+      <div class="dpad">
+        <button class="dpad-btn dpad-up" id="keyUp" type="button" aria-label="Up">▲</button>
+        <button class="dpad-btn dpad-left" id="keyLeft" type="button" aria-label="Left">◀</button>
+        <button class="dpad-btn dpad-center" id="keyOk" type="button" aria-label="OK">OK</button>
+        <button class="dpad-btn dpad-right" id="keyRight" type="button" aria-label="Right">▶</button>
+        <button class="dpad-btn dpad-down" id="keyDown" type="button" aria-label="Down">▼</button>
+      </div>
+
+      <div class="softkey-col">
+        <button class="softkey" id="keySoftRight" type="button">BACK</button>
+        <button class="softkey end-key" id="keyEnd" type="button">EXIT</button>
+      </div>
+    </div>
+
+    <div class="numpad">
+      <button class="num-key" data-num="1" type="button"><span class="num-digit">1</span><span class="num-sub">.,!</span></button>
+      <button class="num-key" data-num="2" id="num2" type="button"><span class="num-digit">2</span><span class="num-sub">ABC</span></button>
+      <button class="num-key" data-num="3" type="button"><span class="num-digit">3</span><span class="num-sub">DEF</span></button>
+
+      <button class="num-key highlight-nav" data-num="4" id="num4" type="button"><span class="num-digit">4</span><span class="num-sub">◀ GHI</span></button>
+      <button class="num-key" data-num="5" id="num5" type="button"><span class="num-digit">5</span><span class="num-sub">JKL</span></button>
+      <button class="num-key highlight-nav" data-num="6" id="num6" type="button"><span class="num-digit">6</span><span class="num-sub">MNO ▶</span></button>
+
+      <button class="num-key" data-num="7" type="button"><span class="num-digit">7</span><span class="num-sub">PQRS</span></button>
+      <button class="num-key" data-num="8" id="num8" type="button"><span class="num-digit">8</span><span class="num-sub">TUV</span></button>
+      <button class="num-key" data-num="9" type="button"><span class="num-digit">9</span><span class="num-sub">WXYZ</span></button>
+
+      <button class="num-key" data-num="*" type="button"><span class="num-digit">*</span><span class="num-sub">+</span></button>
+      <button class="num-key" data-num="0" type="button"><span class="num-digit">0</span><span class="num-sub">␣</span></button>
+      <button class="num-key" data-num="#" type="button"><span class="num-digit">#</span><span class="num-sub">⇧</span></button>
+    </div>
+  </div>
+
+  <div class="controls-hint">
+    Keyboard: <code>←</code> <code>→</code> / <code>A</code> <code>D</code> / <code>4</code> <code>6</code> to Roll • <code>Enter</code> / <code>Space</code> to Select • <code>P</code> / <code>Esc</code> to Pause • Screen touch supported
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+
+      // Exact Nokia 1600 game area dimensions
+      const W = 96;
+      const H = 65;
+      const HUD_H = 8;
+      const CEIL_SPIKE_H = 4; // Top ceiling spikes occupy y = 8..12
+      const BALL_R = 3;
+
+      // Color palettes: Nokia 1600/1208 CSTN vs Nokia 1280/1112 Monochrome STN
+      const THEMES = {
+        color: {
+          bg: "#dff0ff",
+          bgGrid: "#cde4fa",
+          hudBg: "#163b6e",
+          hudText: "#ffffff",
+          hudHeart: "#ff2e4c",
+          hudBorder: "#0b2242",
+          ballMain: "#e6192e",
+          ballDark: "#990a1a",
+          ballLight: "#ff808e",
+          platTop: "#2563eb",
+          platBody: "#1e40af",
+          platShadow: "#172554",
+          spikeTip: "#334155",
+          spikeShade: "#94a3b8",
+          heartMain: "#f43f5e",
+          heartShine: "#fecdd3",
+          menuBg: "#e8f3ff",
+          menuHeaderBg: "#163b6e",
+          menuHeaderText: "#ffffff",
+          menuText: "#0f172a",
+          menuSelBg: "#1d4ed8",
+          menuSelText: "#ffffff",
+          splashBg: "#d8edff",
+          rodentFur: "#b47b44",
+          rodentVest: "#15803d",
+          rodentEye: "#38bdf8"
+        },
+        mono: {
+          bg: "#9cb883",
+          bgGrid: "#93af7b",
+          hudBg: "#1f2b16",
+          hudText: "#9cb883",
+          hudHeart: "#9cb883",
+          hudBorder: "#1f2b16",
+          ballMain: "#1f2b16",
+          ballDark: "#1f2b16",
+          ballLight: "#6f8a58",
+          platTop: "#1f2b16",
+          platBody: "#1f2b16",
+          platShadow: "#4a6139",
+          spikeTip: "#1f2b16",
+          spikeShade: "#4a6139",
+          heartMain: "#1f2b16",
+          heartShine: "#6f8a58",
+          menuBg: "#9cb883",
+          menuHeaderBg: "#1f2b16",
+          menuHeaderText: "#9cb883",
+          menuText: "#1f2b16",
+          menuSelBg: "#1f2b16",
+          menuSelText: "#9cb883",
+          splashBg: "#9cb883",
+          rodentFur: "#4a6139",
+          rodentVest: "#1f2b16",
+          rodentEye: "#9cb883"
+        }
+      };
+
+      // Compact 3x5 pixel bitmap font for crisp Series 30 LCD rendering
+      const FONT_3X5 = {
+        "A": [2, 5, 7, 5, 5], "B": [6, 5, 6, 5, 6], "C": [3, 4, 4, 4, 3],
+        "D": [6, 5, 5, 5, 6], "E": [7, 4, 6, 4, 7], "F": [7, 4, 6, 4, 4],
+        "G": [3, 4, 5, 5, 3], "H": [5, 5, 7, 5, 5], "I": [7, 2, 2, 2, 7],
+        "J": [1, 1, 1, 5, 2], "K": [5, 5, 6, 5, 5], "L": [4, 4, 4, 4, 7],
+        "M": [5, 7, 5, 5, 5], "N": [6, 5, 5, 5, 5], "O": [2, 5, 5, 5, 2],
+        "P": [6, 5, 6, 4, 4], "Q": [2, 5, 5, 7, 3], "R": [6, 5, 6, 5, 5],
+        "S": [3, 4, 2, 1, 6], "T": [7, 2, 2, 2, 2], "U": [5, 5, 5, 5, 7],
+        "V": [5, 5, 5, 5, 2], "W": [5, 5, 7, 7, 5], "X": [5, 5, 2, 5, 5],
+        "Y": [5, 5, 2, 2, 2], "Z": [7, 1, 2, 4, 7],
+        "0": [7, 5, 5, 5, 7], "1": [2, 6, 2, 2, 7], "2": [7, 1, 7, 4, 7],
+        "3": [7, 1, 3, 1, 7], "4": [5, 5, 7, 1, 1], "5": [7, 4, 7, 1, 7],
+        "6": [7, 4, 7, 5, 7], "7": [7, 1, 1, 2, 2], "8": [7, 5, 7, 5, 7],
+        "9": [7, 5, 7, 1, 7],
+        " ": [0, 0, 0, 0, 0], ":": [0, 2, 0, 2, 0], ".": [0, 0, 0, 0, 2],
+        "!": [2, 2, 2, 0, 2], "?": [6, 1, 2, 0, 2], "-": [0, 0, 7, 0, 0],
+        "/": [1, 1, 2, 4, 4], "+": [0, 2, 7, 2, 0], ">": [4, 2, 1, 2, 4],
+        "<": [1, 2, 4, 2, 1], "&": [2, 5, 2, 5, 3], ",": [0, 0, 0, 2, 4]
+      };
+
+      function drawText(text, x, y, color, align = "left") {
+        const str = String(text).toUpperCase();
+        const totalW = str.length * 4 - 1;
+        let startX = Math.round(x);
+        if (align === "center") startX = Math.round(x - totalW / 2);
+        else if (align === "right") startX = Math.round(x - totalW);
+
+        ctx.fillStyle = color;
+        for (let i = 0; i < str.length; i++) {
+          const glyph = FONT_3X5[str[i]] || FONT_3X5[" "];
+          const gx = startX + i * 4;
+          for (let row = 0; row < 5; row++) {
+            const bits = glyph[row];
+            if (bits & 4) ctx.fillRect(gx, y + row, 1, 1);
+            if (bits & 2) ctx.fillRect(gx + 1, y + row, 1, 1);
+            if (bits & 1) ctx.fillRect(gx + 2, y + row, 1, 1);
+          }
+        }
+      }
+
+      // Retro Nokia Series 30 Web Audio Synthesizer
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AudioCtor = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtor) audioCtx = new AudioCtor();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(type) {
+        if (!soundEnabled) return;
+        const ac = ensureAudio();
+        if (!ac) return;
+
+        const now = ac.currentTime;
+        const playNote = (freq, start, dur, wave = "square", vol = 0.05) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(vol, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(start);
+          osc.stop(start + dur + 0.01);
+        };
+
+        if (type === "blip") {
+          playNote(880, now, 0.045, "square", 0.035);
+        } else if (type === "land") {
+          playNote(320, now, 0.03, "triangle", 0.03);
+        } else if (type === "heart") {
+          playNote(660, now, 0.06, "square", 0.045);
+          playNote(880, now + 0.06, 0.06, "square", 0.045);
+          playNote(1320, now + 0.12, 0.1, "square", 0.05);
+        } else if (type === "hit") {
+          playNote(300, now, 0.08, "sawtooth", 0.06);
+          playNote(170, now + 0.08, 0.14, "sawtooth", 0.06);
+        } else if (type === "gameover") {
+          playNote(440, now, 0.11, "square", 0.05);
+          playNote(392, now + 0.12, 0.11, "square", 0.05);
+          playNote(349, now + 0.24, 0.11, "square", 0.05);
+          playNote(262, now + 0.36, 0.28, "square", 0.06);
+        }
+      }
+
+      // Persistent High Score & Settings
+      const STORAGE_KEY = "nokia_rapid_roll_highscore_v1";
+      let highScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+      let currentTheme = "color"; // "color" | "mono"
+
+      // Game States: "SPLASH" | "MENU" | "PLAYING" | "PAUSED" | "GAMEOVER" | "INSTRUCTIONS" | "HIGHSCORE"
+      let gameState = "SPLASH";
+      let splashTimer = 0;
+
+      const DIFFICULTIES = [
+        { name: "SLOW", baseSpeed: 18, accel: 0.28, maxSpeed: 46 },
+        { name: "NORMAL", baseSpeed: 23, accel: 0.36, maxSpeed: 54 },
+        { name: "FAST", baseSpeed: 29, accel: 0.45, maxSpeed: 62 }
+      ];
+      let diffIndex = 1;
+
+      let menuIndex = 0;
+      let pauseIndex = 0;
+      let hasPausedRun = false;
+
+      // Gameplay Entities
+      let ball = { x: 48, y: 26, vx: 0, vy: 0, onGround: false, rollPhase: 0, invuln: 0 };
+      let platforms = [];
+      let score = 0;
+      let scoreAccum = 0;
+      let lives = 3;
+      let scrollSpeed = 23;
+      let consecutiveSpikes = 0;
+      let isNewRecord = false;
+      let flashTimer = 0;
+
+      // Input State
+      const input = { left: false, right: false };
+
+      function getMenuItems() {
+        const items = [];
+        if (hasPausedRun) items.push("CONTINUE");
+        items.push("NEW GAME");
+        items.push("SPEED:" + DIFFICULTIES[diffIndex].name);
+        items.push("HIGH SCORE");
+        items.push("INSTRUCTIONS");
+        return items;
+      }
+
+      function spawnPlatform(yPos, forceSafe = false) {
+        const w = 18 + Math.floor(Math.random() * 9); // 18..26 px wide
+        const x = 2 + Math.floor(Math.random() * (W - w - 4));
+
+        const spikeChance = forceSafe ? 0 : Math.min(0.28, 0.14 + (scrollSpeed - 20) * 0.003);
+        let type = "safe";
+        if (consecutiveSpikes < 2 && Math.random() < spikeChance) {
+          type = "spike";
+          consecutiveSpikes++;
+        } else {
+          consecutiveSpikes = 0;
+        }
+
+        const hasHeart = type === "safe" && !forceSafe && lives < 5 && Math.random() < 0.11;
+
+        platforms.push({
+          x,
+          y: yPos,
+          w,
+          h: 3,
+          type,
+          hasHeart,
+          heartCollected: false
+        });
+      }
+
+      function startNewGame() {
+        const cfg = DIFFICULTIES[diffIndex];
+        scrollSpeed = cfg.baseSpeed;
+        score = 0;
+        scoreAccum = 0;
+        lives = 3;
+        consecutiveSpikes = 0;
+        isNewRecord = false;
+        flashTimer = 0;
+        platforms = [];
+
+        const startXs = [36, 14, 56, 32];
+        for (let i = 0; i < 4; i++) {
+          platforms.push({
+            x: startXs[i],
+            y: 28 + i * 13,
+            w: 24,
+            h: 3,
+            type: "safe",
+            hasHeart: false,
+            heartCollected: false
+          });
+        }
+
+        ball = {
+          x: 48,
+          y: 28 - BALL_R,
+          vx: 0,
+          vy: 0,
+          onGround: true,
+          rollPhase: 0,
+          invuln: 0.6
+        };
+
+        hasPausedRun = false;
+        gameState = "PLAYING";
+        playTone("blip");
+      }
+
+      function loseLife() {
+        if (ball.invuln > 0) return;
+        lives--;
+        flashTimer = 0.25;
+
+        if (lives <= 0) {
+          lives = 0;
+          hasPausedRun = false;
+          if (score > highScore) {
+            highScore = score;
+            localStorage.setItem(STORAGE_KEY, String(highScore));
+            isNewRecord = true;
+          }
+          gameState = "GAMEOVER";
+          playTone("gameover");
+          return;
+        }
+
+        playTone("hit");
+        // Find safest platform nearest to screen center (y = 38)
+        let safePlat = null;
+        let bestDist = Infinity;
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          if (p.type === "safe" && p.y >= 22 && p.y <= 54) {
+            const dist = Math.abs(p.y - 38);
+            if (dist < bestDist) {
+              bestDist = dist;
+              safePlat = p;
+            }
+          }
+        }
+
+        if (!safePlat) {
+          safePlat = {
+            x: 36,
+            y: 42,
+            w: 24,
+            h: 3,
+            type: "safe",
+            hasHeart: false,
+            heartCollected: false
+          };
+          platforms.push(safePlat);
+        }
+
+        ball.x = safePlat.x + safePlat.w / 2;
+        ball.y = safePlat.y - BALL_R;
+        ball.vy = 0;
+        ball.onGround = true;
+        ball.invuln = 1.4;
+      }
+
+      function updateGame(dt) {
+        if (gameState === "SPLASH") {
+          splashTimer += dt;
+          if (splashTimer >= 2.2) {
+            gameState = "MENU";
+          }
+          return;
+        }
+
+        if (gameState !== "PLAYING") return;
+
+        const cfg = DIFFICULTIES[diffIndex];
+        scrollSpeed = Math.min(cfg.maxSpeed, scrollSpeed + cfg.accel * dt);
+
+        if (ball.invuln > 0) ball.invuln = Math.max(0, ball.invuln - dt);
+        if (flashTimer > 0) flashTimer = Math.max(0, flashTimer - dt);
+
+        scoreAccum += dt * (4 + (scrollSpeed - cfg.baseSpeed) * 0.12);
+        if (scoreAccum >= 1) {
+          const pts = Math.floor(scoreAccum);
+          score += pts;
+          scoreAccum -= pts;
+        }
+
+        const moveSpeed = 66 + (scrollSpeed - cfg.baseSpeed) * 0.45;
+        let dir = 0;
+        if (input.left) dir -= 1;
+        if (input.right) dir += 1;
+
+        ball.x += dir * moveSpeed * dt;
+        if (dir !== 0) {
+          ball.rollPhase += dir * dt * 16;
+        }
+
+        if (ball.x < BALL_R) ball.x = BALL_R;
+        if (ball.x > W - BALL_R) ball.x = W - BALL_R;
+
+        const prevPlatYs = platforms.map((p) => p.y);
+        for (let i = 0; i < platforms.length; i++) {
+          platforms[i].y -= scrollSpeed * dt;
+        }
+
+        const GRAVITY = 215;
+        const MAX_FALL = 105;
+        const prevBottom = ball.y + BALL_R;
+
+        let groundedPlat = null;
+        if (ball.onGround) {
+          for (let i = 0; i < platforms.length; i++) {
+            const p = platforms[i];
+            if (
+              p.type === "safe" &&
+              ball.x + 2 >= p.x &&
+              ball.x - 2 <= p.x + p.w &&
+              Math.abs(ball.y + BALL_R - prevPlatYs[i]) <= 2.2
+            ) {
+              groundedPlat = p;
+              break;
+            }
+          }
+          if (!groundedPlat) {
+            ball.onGround = false;
+          }
+        }
+
+        if (groundedPlat) {
+          ball.y = groundedPlat.y - BALL_R;
+          ball.vy = 0;
+        } else {
+          ball.vy = Math.min(MAX_FALL, ball.vy + GRAVITY * dt);
+          ball.y += ball.vy * dt;
+          const newBottom = ball.y + BALL_R;
+
+          for (let i = 0; i < platforms.length; i++) {
+            const p = platforms[i];
+            const horizOverlap = ball.x + 2 >= p.x && ball.x - 2 <= p.x + p.w;
+            if (!horizOverlap) continue;
+
+            if (p.type === "spike") {
+              if (prevBottom <= prevPlatYs[i] + 1 && newBottom >= p.y - 2) {
+                loseLife();
+                return;
+              }
+            } else {
+              if (prevBottom <= prevPlatYs[i] + 1.2 && newBottom >= p.y) {
+                ball.y = p.y - BALL_R;
+                if (ball.vy > 35) playTone("land");
+                ball.vy = 0;
+                ball.onGround = true;
+                break;
+              }
+            }
+          }
+        }
+
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          if (p.hasHeart && !p.heartCollected) {
+            const hx = p.x + p.w / 2;
+            const hy = p.y - 3;
+            if (Math.abs(ball.x - hx) <= 4.5 && Math.abs(ball.y - hy) <= 4.5) {
+              p.heartCollected = true;
+              if (lives < 5) lives++;
+              else score += 10;
+              playTone("heart");
+            }
+          }
+        }
+
+        platforms = platforms.filter((p) => p.y > HUD_H + 1);
+
+        let lowestY = 0;
+        for (let i = 0; i < platforms.length; i++) {
+          if (platforms[i].y > lowestY) lowestY = platforms[i].y;
+        }
+        while (lowestY < H + 6) {
+          const gap = 12 + Math.floor(Math.random() * 4);
+          lowestY += gap;
+          spawnPlatform(lowestY, false);
+        }
+
+        if (ball.y - BALL_R <= HUD_H + CEIL_SPIKE_H - 1) {
+          loseLife();
+          return;
+        }
+        if (ball.y - BALL_R > H) {
+          loseLife();
+          return;
+        }
+      }
+
+      // Drawing Helpers
+      function drawMiniHeart(x, y, color, shineColor) {
+        const px = Math.round(x - 2);
+        const py = Math.round(y - 2);
+        ctx.fillStyle = color;
+        ctx.fillRect(px + 0, py + 0, 2, 1);
+        ctx.fillRect(px + 3, py + 0, 2, 1);
+        ctx.fillRect(px + 0, py + 1, 5, 2);
+        ctx.fillRect(px + 1, py + 3, 3, 1);
+        ctx.fillRect(px + 2, py + 4, 1, 1);
+        if (shineColor) {
+          ctx.fillStyle = shineColor;
+          ctx.fillRect(px + 1, py + 1, 1, 1);
+        }
+      }
+
+      function drawBall(x, y, pal) {
+        if (ball.invuln > 0 && Math.floor(ball.invuln * 14) % 2 === 0) {
+          return;
+        }
+        const bx = Math.round(x - 3);
+        const by = Math.round(y - 3);
+
+        ctx.fillStyle = pal.ballDark;
+        ctx.fillRect(bx + 1, by + 0, 4, 1);
+        ctx.fillRect(bx + 0, by + 1, 6, 4);
+        ctx.fillRect(bx + 1, by + 5, 4, 1);
+
+        ctx.fillStyle = pal.ballMain;
+        ctx.fillRect(bx + 1, by + 1, 4, 4);
+        ctx.fillRect(bx + 1, by + 0, 3, 1);
+        ctx.fillRect(bx + 0, by + 1, 1, 3);
+
+        const phase = ((Math.round(ball.rollPhase) % 4) + 4) % 4;
+        const offsets = [
+          [1, 1],
+          [3, 1],
+          [3, 3],
+          [1, 3]
+        ];
+        ctx.fillStyle = pal.ballLight;
+        ctx.fillRect(bx + offsets[phase][0], by + offsets[phase][1], 1, 1);
+      }
+
+      function drawSpikesRow(yStart, count, xStart, pointDown, pal) {
+        for (let i = 0; i < count; i++) {
+          const sx = xStart + i * 4;
+          if (pointDown) {
+            ctx.fillStyle = pal.spikeTip;
+            ctx.fillRect(sx, yStart, 4, 1);
+            ctx.fillRect(sx + 1, yStart + 1, 2, 2);
+            ctx.fillRect(sx + 1, yStart + 3, 1, 1);
+            ctx.fillStyle = pal.spikeShade;
+            ctx.fillRect(sx + 2, yStart + 1, 1, 1);
+          } else {
+            ctx.fillStyle = pal.spikeTip;
+            ctx.fillRect(sx + 1, yStart - 3, 1, 1);
+            ctx.fillRect(sx + 1, yStart - 2, 2, 2);
+            ctx.fillStyle = pal.spikeShade;
+            ctx.fillRect(sx + 2, yStart - 1, 1, 1);
+          }
+        }
+      }
+
+      function drawSplash(pal) {
+        ctx.fillStyle = pal.splashBg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Pixel-art tribute to Nokia 1600/1208 intro: rodent in green waistcoat holding red ball
+        const cx = 48;
+        const cy = 27;
+
+        ctx.fillStyle = pal.rodentFur;
+        ctx.fillRect(cx - 10, cy - 16, 4, 4);
+        ctx.fillRect(cx + 6, cy - 16, 4, 4);
+        ctx.fillRect(cx - 8, cy - 14, 16, 11);
+
+        ctx.fillStyle = pal.rodentEye;
+        ctx.fillRect(cx - 5, cy - 10, 2, 2);
+        ctx.fillRect(cx + 3, cy - 10, 2, 2);
+
+        ctx.fillStyle = pal.menuText;
+        ctx.fillRect(cx - 1, cy - 6, 2, 1);
+
+        ctx.fillStyle = pal.rodentVest;
+        ctx.fillRect(cx - 9, cy - 3, 18, 12);
+
+        ctx.fillStyle = pal.rodentFur;
+        ctx.fillRect(cx - 12, cy + 1, 4, 5);
+        ctx.fillRect(cx + 8, cy + 1, 4, 5);
+
+        ctx.fillStyle = pal.ballDark;
+        ctx.fillRect(cx - 5, cy + 3, 10, 10);
+        ctx.fillStyle = pal.ballMain;
+        ctx.fillRect(cx - 4, cy + 4, 8, 8);
+        ctx.fillStyle = pal.ballLight;
+        ctx.fillRect(cx - 3, cy + 5, 2, 2);
+
+        ctx.fillStyle = pal.menuHeaderBg;
+        ctx.fillRect(0, 49, W, 16);
+        drawText("RAPID ROLL", W / 2, 52, pal.menuHeaderText, "center");
+        drawText("PRESS ANY KEY", W / 2, 59, pal.ballLight, "center");
+      }
+
+      function render() {
+        const pal = THEMES[currentTheme];
+
+        if (gameState === "SPLASH") {
+          drawSplash(pal);
+          return;
+        }
+
+        if (gameState === "MENU") {
+          ctx.fillStyle = pal.menuBg;
+          ctx.fillRect(0, 0, W, H);
+
+          ctx.fillStyle = pal.menuHeaderBg;
+          ctx.fillRect(0, 0, W, 10);
+          drawText("RAPID ROLL", W / 2, 2, pal.menuHeaderText, "center");
+
+          const items = getMenuItems();
+          const startY = 13;
+          for (let i = 0; i < items.length; i++) {
+            const ry = startY + i * 9;
+            if (i === menuIndex) {
+              ctx.fillStyle = pal.menuSelBg;
+              ctx.fillRect(3, ry - 1, W - 6, 7);
+              drawText("> " + items[i], 6, ry, pal.menuSelText, "left");
+            } else {
+              drawText("  " + items[i], 6, ry, pal.menuText, "left");
+            }
+          }
+
+          ctx.fillStyle = pal.menuHeaderBg;
+          ctx.fillRect(0, H - 7, W, 7);
+          drawText("SELECT", 2, H - 6, pal.menuHeaderText, "left");
+          drawText(currentTheme === "color" ? "1600" : "1280", W - 2, H - 6, pal.menuHeaderText, "right");
+          return;
+        }
+
+        if (gameState === "INSTRUCTIONS") {
+          ctx.fillStyle = pal.menuBg;
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = pal.menuHeaderBg;
+          ctx.fillRect(0, 0, W, 9);
+          drawText("INSTRUCTIONS", W / 2, 2, pal.menuHeaderText, "center");
+
+          drawText("USE 4/6 OR LEFT/", 3, 13, pal.menuText);
+          drawText("RIGHT TO ROLL BALL.", 3, 20, pal.menuText);
+          drawText("LAND ON PLATFORMS.", 3, 29, pal.menuText);
+          drawText("AVOID SPIKES & PIT.", 3, 36, pal.menuText);
+          drawText("EAT HEARTS:+1 LIFE", 3, 45, pal.menuText);
+
+          ctx.fillStyle = pal.menuHeaderBg;
+          ctx.fillRect(0, H - 7, W, 7);
+          drawText("BACK", W - 2, H - 6, pal.menuHeaderText, "right");
+          return;
+        }
+
+        if (gameState === "HIGHSCORE") {
+          ctx.fillStyle = pal.menuBg;
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = pal.menuHeaderBg;
+          ctx.fillRect(0, 0, W, 9);
+          drawText("HIGH SCORE", W / 2, 2, pal.menuHeaderText, "center");
+
+          drawText("BEST SCORE:", W / 2, 22, pal.menuText, "center");
+          drawText(String(highScore).padStart(5, "0"), W / 2, 31, pal.ballMain, "center");
+
+          ctx.fillStyle = pal.menuHeaderBg;
+          ctx.fillRect(0, H - 7, W, 7);
+          drawText("RESET:*", 2, H - 6, pal.menuHeaderText, "left");
+          drawText("BACK", W - 2, H - 6, pal.menuHeaderText, "right");
+          return;
+        }
+
+        // Gameplay Background
+        ctx.fillStyle = flashTimer > 0 && Math.floor(flashTimer * 24) % 2 === 0 ? pal.ballLight : pal.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.fillStyle = pal.bgGrid;
+        for (let gx = 16; gx < W; gx += 16) {
+          ctx.fillRect(gx, HUD_H + CEIL_SPIKE_H, 1, H - HUD_H - CEIL_SPIKE_H);
+        }
+
+        // Platforms
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          const py = Math.round(p.y);
+          if (p.type === "spike") {
+            ctx.fillStyle = pal.platShadow;
+            ctx.fillRect(p.x, py, p.w, p.h);
+            const spikeCount = Math.floor(p.w / 4);
+            const offset = Math.floor((p.w - spikeCount * 4) / 2);
+            drawSpikesRow(py, spikeCount, p.x + offset, false, pal);
+          } else {
+            ctx.fillStyle = pal.platTop;
+            ctx.fillRect(p.x, py, p.w, 1);
+            ctx.fillStyle = pal.platBody;
+            ctx.fillRect(p.x, py + 1, p.w, 1);
+            ctx.fillStyle = pal.platShadow;
+            ctx.fillRect(p.x + 1, py + 2, p.w - 1, 1);
+          }
+
+          if (p.hasHeart && !p.heartCollected) {
+            drawMiniHeart(p.x + p.w / 2, py - 3, pal.heartMain, pal.heartShine);
+          }
+        }
+
+        drawBall(ball.x, ball.y, pal);
+        drawSpikesRow(HUD_H, 24, 0, true, pal);
+
+        // Top HUD Bar
+        ctx.fillStyle = pal.hudBg;
+        ctx.fillRect(0, 0, W, HUD_H);
+        ctx.fillStyle = pal.hudBorder;
+        ctx.fillRect(0, HUD_H - 1, W, 1);
+
+        drawMiniHeart(4, 3, pal.hudHeart, null);
+        drawText("X" + lives, 9, 1, pal.hudText, "left");
+        drawText(String(score).padStart(5, "0"), W - 2, 1, pal.hudText, "right");
+
+        if (gameState === "PAUSED") {
+          ctx.fillStyle = pal.menuBg;
+          ctx.fillRect(14, 15, 68, 36);
+          ctx.fillStyle = pal.menuHeaderBg;
+          ctx.fillRect(14, 15, 68, 9);
+          drawText("PAUSED", W / 2, 17, pal.menuHeaderText, "center");
+
+          const opts = ["RESUME", "NEW GAME", "MAIN MENU"];
+          for (let i = 0; i < opts.length; i++) {
+            const oy = 27 + i * 8;
+            if (i === pauseIndex) {
+              ctx.fillStyle = pal.menuSelBg;
+              ctx.fillRect(17, oy - 1, 62, 7);
+              drawText(opts[i], W / 2, oy, pal.menuSelText, "center");
+            } else {
+              drawText(opts[i], W / 2, oy, pal.menuText, "center");
+            }
+          }
+        }
+
+        if (gameState === "GAMEOVER") {
+          ctx.fillStyle = pal.menuBg;
+          ctx.fillRect(10, 12, 76, 44);
+          ctx.fillStyle = pal.menuHeaderBg;
+          ctx.fillRect(10, 12, 76, 9);
+          drawText("GAME OVER", W / 2, 14, pal.menuHeaderText, "center");
+
+          drawText("SCORE:" + score, W / 2, 24, pal.menuText, "center");
+          drawText("BEST :" + highScore, W / 2, 31, pal.menuText, "center");
+
+          if (isNewRecord) {
+            drawText("NEW RECORD!", W / 2, 39, pal.ballMain, "center");
+          }
+
+          ctx.fillStyle = pal.menuSelBg;
+          ctx.fillRect(16, 46, 64, 7);
+          drawText("OK: RETRY", W / 2, 47, pal.menuSelText, "center");
+        }
+      }
+
+      function handleAction(action) {
+        ensureAudio();
+
+        if (gameState === "SPLASH") {
+          gameState = "MENU";
+          playTone("blip");
+          return;
+        }
+
+        if (gameState === "MENU") {
+          const items = getMenuItems();
+          if (action === "UP") {
+            menuIndex = (menuIndex - 1 + items.length) % items.length;
+            playTone("blip");
+          } else if (action === "DOWN") {
+            menuIndex = (menuIndex + 1) % items.length;
+            playTone("blip");
+          } else if (action === "OK") {
+            const chosen = items[menuIndex];
+            if (chosen === "CONTINUE") {
+              gameState = "PLAYING";
+              playTone("blip");
+            } else if (chosen === "NEW GAME") {
+              startNewGame();
+            } else if (chosen.startsWith("SPEED:")) {
+              diffIndex = (diffIndex + 1) % DIFFICULTIES.length;
+              playTone("blip");
+            } else if (chosen === "HIGH SCORE") {
+              gameState = "HIGHSCORE";
+              playTone("blip");
+            } else if (chosen === "INSTRUCTIONS") {
+              gameState = "INSTRUCTIONS";
+              playTone("blip");
+            }
+          } else if (action === "LEFT" || action === "RIGHT") {
+            if (items[menuIndex].startsWith("SPEED:")) {
+              diffIndex = (diffIndex + (action === "RIGHT" ? 1 : -1) + DIFFICULTIES.length) % DIFFICULTIES.length;
+              playTone("blip");
+            }
+          }
+          return;
+        }
+
+        if (gameState === "INSTRUCTIONS") {
+          if (action === "BACK" || action === "OK") {
+            gameState = "MENU";
+            playTone("blip");
+          }
+          return;
+        }
+
+        if (gameState === "HIGHSCORE") {
+          if (action === "STAR") {
+            highScore = 0;
+            localStorage.removeItem(STORAGE_KEY);
+            playTone("blip");
+          } else if (action === "BACK" || action === "OK") {
+            gameState = "MENU";
+            playTone("blip");
+          }
+          return;
+        }
+
+        if (gameState === "PLAYING") {
+          if (action === "BACK" || action === "PAUSE") {
+            pauseIndex = 0;
+            hasPausedRun = true;
+            gameState = "PAUSED";
+            playTone("blip");
+          }
+          return;
+        }
+
+        if (gameState === "PAUSED") {
+          if (action === "UP") {
+            pauseIndex = (pauseIndex - 1 + 3) % 3;
+            playTone("blip");
+          } else if (action === "DOWN") {
+            pauseIndex = (pauseIndex + 1) % 3;
+            playTone("blip");
+          } else if (action === "BACK" || action === "PAUSE") {
+            gameState = "PLAYING";
+            playTone("blip");
+          } else if (action === "OK") {
+            if (pauseIndex === 0) {
+              gameState = "PLAYING";
+              playTone("blip");
+            } else if (pauseIndex === 1) {
+              startNewGame();
+            } else {
+              menuIndex = 0;
+              gameState = "MENU";
+              playTone("blip");
+            }
+          }
+          return;
+        }
+
+        if (gameState === "GAMEOVER") {
+          if (action === "OK") {
+            startNewGame();
+          } else if (action === "BACK") {
+            menuIndex = 0;
+            gameState = "MENU";
+            playTone("blip");
+          }
+        }
+      }
+
+      // Keyboard Controls
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (e.repeat && gameState !== "PLAYING") return;
+
+        switch (e.code) {
+          case "ArrowLeft":
+          case "KeyA":
+          case "Digit4":
+          case "Numpad4":
+            input.left = true;
+            if (gameState !== "PLAYING") handleAction("LEFT");
+            break;
+          case "ArrowRight":
+          case "KeyD":
+          case "Digit6":
+          case "Numpad6":
+            input.right = true;
+            if (gameState !== "PLAYING") handleAction("RIGHT");
+            break;
+          case "ArrowUp":
+          case "KeyW":
+          case "Digit2":
+          case "Numpad2":
+            handleAction("UP");
+            break;
+          case "ArrowDown":
+          case "KeyS":
+          case "Digit8":
+          case "Numpad8":
+            handleAction("DOWN");
+            break;
+          case "Enter":
+          case "Space":
+          case "Digit5":
+          case "Numpad5":
+            handleAction("OK");
+            break;
+          case "Escape":
+          case "KeyP":
+            handleAction("BACK");
+            break;
+          case "NumpadMultiply":
+            handleAction("STAR");
+            break;
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        switch (e.code) {
+          case "ArrowLeft":
+          case "KeyA":
+          case "Digit4":
+          case "Numpad4":
+            input.left = false;
+            break;
+          case "ArrowRight":
+          case "KeyD":
+          case "Digit6":
+          case "Numpad6":
+            input.right = false;
+            break;
+        }
+      });
+
+      // Touch Controls directly on LCD Canvas (especially useful in Screen Focus mode)
+      let canvasTouchDir = null;
+      canvas.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (gameState === "PLAYING") {
+          const rect = canvas.getBoundingClientRect();
+          const relX = e.clientX - rect.left;
+          if (relX < rect.width / 2) {
+            canvasTouchDir = "left";
+            input.left = true;
+          } else {
+            canvasTouchDir = "right";
+            input.right = true;
+          }
+        } else {
+          handleAction("OK");
+        }
+      });
+
+      const releaseCanvasTouch = () => {
+        if (canvasTouchDir === "left") input.left = false;
+        if (canvasTouchDir === "right") input.right = false;
+        canvasTouchDir = null;
+      };
+      canvas.addEventListener("pointerup", releaseCanvasTouch);
+      canvas.addEventListener("pointerleave", releaseCanvasTouch);
+      canvas.addEventListener("pointercancel", releaseCanvasTouch);
+
+      // Touch / Pointer Binding for Nokia Keypad
+      function bindHoldKey(el, dirKey, menuAction) {
+        if (!el) return;
+        const press = (e) => {
+          e.preventDefault();
+          el.classList.add("pressed");
+          if (dirKey) input[dirKey] = true;
+          if (gameState !== "PLAYING") handleAction(menuAction);
+        };
+        const release = (e) => {
+          e.preventDefault();
+          el.classList.remove("pressed");
+          if (dirKey) input[dirKey] = false;
+        };
+        el.addEventListener("pointerdown", press);
+        el.addEventListener("pointerup", release);
+        el.addEventListener("pointerleave", release);
+        el.addEventListener("pointercancel", release);
+      }
+
+      function bindTapKey(el, action) {
+        if (!el) return;
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          el.classList.add("pressed");
+          handleAction(action);
+        });
+        const rel = () => el.classList.remove("pressed");
+        el.addEventListener("pointerup", rel);
+        el.addEventListener("pointerleave", rel);
+        el.addEventListener("pointercancel", rel);
+      }
+
+      bindHoldKey(document.getElementById("keyLeft"), "left", "LEFT");
+      bindHoldKey(document.getElementById("keyRight"), "right", "RIGHT");
+      bindHoldKey(document.getElementById("num4"), "left", "LEFT");
+      bindHoldKey(document.getElementById("num6"), "right", "RIGHT");
+
+      bindTapKey(document.getElementById("keyUp"), "UP");
+      bindTapKey(document.getElementById("keyDown"), "DOWN");
+      bindTapKey(document.getElementById("num2"), "UP");
+      bindTapKey(document.getElementById("num8"), "DOWN");
+      bindTapKey(document.getElementById("keyOk"), "OK");
+      bindTapKey(document.getElementById("keySoftLeft"), "OK");
+      bindTapKey(document.getElementById("keyCall"), "OK");
+      bindTapKey(document.getElementById("num5"), "OK");
+      bindTapKey(document.getElementById("keySoftRight"), "BACK");
+      bindTapKey(document.getElementById("keyEnd"), "BACK");
+
+      document.querySelectorAll(".num-key").forEach((btn) => {
+        const val = btn.getAttribute("data-num");
+        if (val === "*") bindTapKey(btn, "STAR");
+        else if (!["2", "4", "5", "6", "8"].includes(val)) {
+          btn.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            if (gameState === "SPLASH") handleAction("OK");
+            else playTone("blip");
+          });
+        }
+      });
+
+      // Top Bar Controls
+      const btnColor = document.getElementById("btnThemeColor");
+      const btnMono = document.getElementById("btnThemeMono");
+      const btnSound = document.getElementById("btnSoundToggle");
+      const btnFocus = document.getElementById("btnFocusToggle");
+      const phoneShell = document.getElementById("phoneShell");
+      const lcdHousing = document.getElementById("lcdHousing");
+
+      btnColor.addEventListener("click", () => {
+        currentTheme = "color";
+        btnColor.classList.add("active");
+        btnMono.classList.remove("active");
+        phoneShell.classList.remove("mono-shell");
+        lcdHousing.classList.remove("mono-housing");
+        playTone("blip");
+      });
+
+      btnMono.addEventListener("click", () => {
+        currentTheme = "mono";
+        btnMono.classList.add("active");
+        btnColor.classList.remove("active");
+        phoneShell.classList.add("mono-shell");
+        lcdHousing.classList.add("mono-housing");
+        playTone("blip");
+      });
+
+      btnSound.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        btnSound.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+        btnSound.classList.toggle("active", soundEnabled);
+        if (soundEnabled) playTone("blip");
+      });
+      btnSound.classList.add("active");
+
+      btnFocus.addEventListener("click", () => {
+        document.body.classList.toggle("focus-mode");
+        btnFocus.classList.toggle("active");
+      });
+
+      // Main 60 FPS Loop with clamped delta time
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        updateGame(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
